@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Apprentissage Supervisé Réaliste</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    background: #1e293b;
+    color: #fff;
+    display: flex;
+    height: 100vh;
+  }
+
+  .sidebar {
+    width: 350px;
+    background: #334155;
+    padding: 20px;
+    overflow-y: auto;
+  }
+
+  .main {
+    flex: 1;
+    background: #0f172a;
+    position: relative;
+  }
+
+  .canvas {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    right: 20px;
+    bottom: 80px;
+    background: #1e293b;
+    border-radius: 10px;
+    border: 2px solid #475569;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    padding: 20px;
+  }
+
+  .training-zone, .test-zone {
+    position: relative;
+    background: rgba(15, 23, 42, 0.5);
+    border-radius: 10px;
+    border: 2px dashed;
+    min-height: 300px;
+  }
+
+  .training-zone {
+    border-color: #22c55e;
+    background: rgba(34, 197, 94, 0.05);
+  }
+
+  .test-zone {
+    border-color: #f59e0b;
+    background: rgba(245, 158, 11, 0.05);
+  }
+
+  .zone-title {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.9);
+    padding: 8px 16px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: bold;
+    border: 2px solid;
+    z-index: 10;
+  }
+
+  .test-comment {
+    position: absolute;
+    bottom: 15px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(245, 158, 11, 0.9);
+    color: white;
+    padding: 8px 12px;
+    border-radius: 15px;
+    font-size: 12px;
+    font-weight: bold;
+    border: 2px solid #f59e0b;
+    z-index: 10;
+    animation: pulse 2s infinite;
+    max-width: 90%;
+    text-align: center;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.7; }
+  }
+
+  .training-zone .zone-title {
+    border-color: #22c55e;
+    color: #22c55e;
+  }
+
+  .test-zone .zone-title {
+    border-color: #f59e0b;
+    color: #f59e0b;
+  }
+
+  .controls {
+    background: #1e293b;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 15px;
+  }
+
+  button {
+    padding: 10px 15px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    margin: 5px;
+    font-size: 14px;
+    font-weight: bold;
+  }
+
+  .btn-green { background: #22c55e; color: white; }
+  .btn-blue { background: #3b82f6; color: white; }
+  .btn-orange { background: #f59e0b; color: white; }
+  .btn-red { background: #ef4444; color: white; }
+
+  button:hover { opacity: 0.8; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .point {
+    position: absolute;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    border: 4px solid;
+    box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+  }
+
+  .point:hover { transform: scale(1.15); }
+
+  .training { border-color: #22c55e; background: rgba(34, 197, 94, 0.2); }
+  .test { border-color: #f59e0b; background: rgba(245, 158, 11, 0.2); }
+  .correct { border-color: #22c55e; border-width: 5px; }
+  .wrong { border-color: #ef4444; border-width: 5px; animation: shake 0.5s; }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+
+  .status {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    right: 20px;
+    background: rgba(15, 23, 42, 0.9);
+    padding: 15px;
+    border-radius: 8px;
+    border: 1px solid #475569;
+  }
+
+  .progress {
+    background: #475569;
+    height: 20px;
+    border-radius: 10px;
+    overflow: hidden;
+    margin: 10px 0;
+  }
+
+  .progress-bar {
+    background: linear-gradient(90deg, #ef4444, #f59e0b, #22c55e);
+    height: 100%;
+    width: 0%;
+    transition: width 0.5s ease;
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    margin: 10px 0;
+  }
+
+  .metric {
+    background: #475569;
+    padding: 10px;
+    border-radius: 6px;
+    text-align: center;
+  }
+
+  h1 { color: #3b82f6; margin-top: 0; }
+  h3 { color: #f59e0b; margin-bottom: 5px; }
+
+  select {
+    width: 100%;
+    padding: 8px;
+    border: none;
+    border-radius: 4px;
+    background: #475569;
+    color: white;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+  <div class="sidebar">
+    <h1>🧠 IA Réaliste</h1>
+
+    <div class="controls">
+      <h3>🎯 Comment ça marche vraiment</h3>
+      <p>L'IA commence nulle et s'améliore lentement !</p>
+      <ul style="font-size: 13px;">
+        <li>🔴 Au début : mauvaises couleurs/catégories</li>
+        <li>🟡 Puis : les couleurs changent à chaque itération</li>
+        <li>🟢 Enfin : bonnes couleurs = bonnes prédictions</li>
+      </ul>
+      <p style="font-size: 12px; color: #94a3b8; margin-top: 10px;">
+        
+      </p>
+    </div>
+    <div class="controls">
+      <h3>📊 Choisir les données</h3>
+      <select id="datasetSelect" onchange="changeDataset()">
+        <option value="fruits">🍎 Fruits (couleur)</option>
+        <option value="animaux">🐕 Animaux (taille)</option>
+        <option value="sport">⚽ Sports (par catégorie)</option>
+      </select>
+      <div id="datasetInfo" style="font-size: 12px; margin-top: 8px; color: #94a3b8;"></div>
+    </div>
+    <div class="controls">
+      <h3>🚀 Étapes</h3>
+      <button class="btn-green" onclick="step1()">1. Voir les données</button>
+      <button class="btn-blue" onclick="step2()" id="btn2" disabled>2. Entraîner l'IA</button>
+      <button class="btn-orange" onclick="step3()" id="btn3" disabled>3. Tester</button>
+      <button class="btn-red" onclick="reset()">🔄 Recommencer</button>
+    </div>
+    <div id="training-info" style="display: none;">
+      <div class="controls">
+        <h3>📈 Progression</h3>
+        <div>Itération <span id="iteration">0</span>/8</div>
+        <div class="progress">
+          <div class="progress-bar" id="progress"></div>
+        </div>
+        <div class="metrics">
+          <div class="metric">
+            <div>Erreurs</div>
+            <div id="errors" style="color: #ef4444;">-</div>
+          </div>
+          <div class="metric">
+            <div>Précision</div>
+            <div id="accuracy" style="color: #22c55e;">-</div>
+          </div>
+          <div class="metric">
+            <div>État</div>
+            <div id="state">🤖</div>
+          </div>
+        </div>
+        <div id="insight" style="background: rgba(59, 130, 246, 0.1); padding: 10px; border-radius: 6px; margin-top: 10px; font-size: 13px;"></div>
+      </div>
+    </div>
+    <div class="controls">
+      <h3>🎓 Concepts clés</h3>
+      <p style="font-size: 13px;">
+        <strong>Apprentissage supervisé :</strong> L'IA apprend avec des exemples étiquetés. Chaque exemple est accompagné d'une "étiquette" ou d'une "réponse" correcte.<br>
+        <strong>Validation :</strong> Pendant l'entraînement, l'IA est testée pour vérifier sa performance.<br>
+        <strong>Généralisation :</strong> L'IA doit être capable de faire des prédictions précises sur de nouvelles données non vues auparavant.
+      </p>
+    </div>
+    <div class="controls">
+      <h3>🌍 Applications</h3>
+      <ul style="font-size: 13px;">
+        <li>📧 Détecter les spams</li>
+        <li>🏥 Aide au diagnostic</li>
+        <li>🚗 Voitures autonomes</li>
+        <li>📱 Reconnaissance vocale</li>
+      </ul>
+    </div>
+  </div>
+  <div class="main">
+    <div class="canvas" id="canvas">
+      <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center;">
+        <h2 style="color: #3b82f6;">🧪 Laboratoire d'IA</h2>
+        <p>Découvre comment l'intelligence artificielle apprend vraiment</p>
+        <div style="font-size: 40px; margin: 20px;">🤖❌➡️✅</div>
+        <p style="color: #94a3b8;">L'IA fait des erreurs au début, puis s'améliore !</p>
+        <p><strong style="color: #22c55e;">Clique sur "Voir les données" pour commencer</strong></p>
+      </div>
+    </div>
+
+    <div class="status" id="status">
+      Prêt à voir comment l'IA apprend vraiment ? Elle va faire des erreurs au début !
+    </div>
+  </div>
+<script>
+// Données pour 3 thèmes différents
+const DATASETS = {
+  fruits: {
+    name: "Classification de fruits par couleur",
+    description: "L'IA apprend à classer les fruits selon leur couleur",
+    training: [
+      {emoji: '🍎', type: 'rouge', x: 0.1, y: 0.1},
+      {emoji: '🍓', type: 'rouge', x: 0.2, y: 0.05},
+      {emoji: '🍒', type: 'rouge', x: 0.05, y: 0.2},
+      {emoji: '🍏', type: 'vert', x: 0.8, y: 0.1},
+      {emoji: '🥝', type: 'vert', x: 0.9, y: 0.05},
+      {emoji: '🥒', type: 'vert', x: 0.75, y: 0.2},
+      {emoji: '🍌', type: 'jaune', x: 0.4, y: 0.85},
+      {emoji: '🍋', type: 'jaune', x: 0.5, y: 0.9},
+      {emoji: '🌽', type: 'jaune', x: 0.35, y: 0.8}
+    ],
+    test: [
+      {emoji: '🍎', type: '?', x: 0.15, y: 0.15, correct: 'rouge'},
+      {emoji: '🍏', type: '?', x: 0.85, y: 0.15, correct: 'vert'},
+      {emoji: '🍌', type: '?', x: 0.45, y: 0.8, correct: 'jaune'},
+      {emoji: '🍒', type: '?', x: 0.12, y: 0.08, correct: 'rouge'},
+    ],
+    colors: {
+      rouge: '#ef4444',
+      vert: '#22c55e',
+      jaune: '#eab308'
+    }
+  },
+
+  animaux: {
+    name: "Classification d'animaux par taille",
+    description: "L'IA apprend à classer les animaux selon leur taille",
+    training: [
+      {emoji: '🐘', type: 'grand', x: 0.9, y: 0.1},
+      {emoji: '🦏', type: 'grand', x: 0.85, y: 0.2},
+      {emoji: '🐄', type: 'grand', x: 0.8, y: 0.05},
+      {emoji: '🐭', type: 'petit', x: 0.1, y: 0.9},
+      {emoji: '🐿️', type: 'petit', x: 0.05, y: 0.85},
+      {emoji: '🐰', type: 'petit', x: 0.15, y: 0.8},
+      {emoji: '🐕', type: 'moyen', x: 0.5, y: 0.5},
+      {emoji: '🐈', type: 'moyen', x: 0.45, y: 0.55},
+      {emoji: '🐺', type: 'moyen', x: 0.55, y: 0.45}
+    ],
+    test: [
+      {emoji: '🐘', type: '?', x: 0.88, y: 0.15, correct: 'grand'},
+      {emoji: '🐭', type: '?', x: 0.08, y: 0.88, correct: 'petit'},
+      {emoji: '🐕', type: '?', x: 0.48, y: 0.52, correct: 'moyen'},
+      {emoji: '🐰', type: '?', x: 0.12, y: 0.85, correct: 'petit'},
+    ],
+    colors: {
+      grand: '#8b5cf6',
+      petit: '#06b6d4',
+      moyen: '#f97316'
+    }
+  },
+
+  sport: {
+    name: "Classification des sports par catégorie",
+    description: "L'IA apprend à classer les sports : ballon, nautique, montagne",
+    training: [
+      {emoji: '⚽', type: 'ballon', x: 0.1, y: 0.1},
+      {emoji: '🏀', type: 'ballon', x: 0.2, y: 0.05},
+      {emoji: '🏈', type: 'ballon', x: 0.05, y: 0.2},
+      {emoji: '🎾', type: 'ballon', x: 0.15, y: 0.15},
+      {emoji: '🏊', type: 'nautique', x: 0.8, y: 0.1},
+      {emoji: '🚣', type: 'nautique', x: 0.9, y: 0.05},
+      {emoji: '⛵', type: 'nautique', x: 0.75, y: 0.2},
+      {emoji: '🏄', type: 'nautique', x: 0.85, y: 0.15},
+      {emoji: '🏔️', type: 'montagne', x: 0.4, y: 0.85},
+      {emoji: '⛷️', type: 'montagne', x: 0.5, y: 0.9},
+      {emoji: '🧗', type: 'montagne', x: 0.35, y: 0.8}
+    ],
+    test: [
+      {emoji: '🏐', type: '?', x: 0.12, y: 0.12, correct: 'ballon'},
+      {emoji: '🤽', type: '?', x: 0.82, y: 0.12, correct: 'nautique'},
+      {emoji: '🏂', type: '?', x: 0.45, y: 0.82, correct: 'montagne'},
+      {emoji: '🥎', type: '?', x: 0.08, y: 0.18, correct: 'ballon'},
+    ],
+    colors: {
+      ballon: '#22c55e',
+      nautique: '#3b82f6',
+      montagne: '#8b5cf6'
+    }
+  }
+};
+let currentDataset = 'fruits';
+let currentStep = 0;
+let isTraining = false;
+let trainingIteration = 0;
+function getCurrentData() {
+  return DATASETS[currentDataset];
+}
+function updateDatasetInfo() {
+  const data = getCurrentData();
+  document.getElementById('datasetInfo').textContent = data.description;
+}
+function changeDataset() {
+  currentDataset = document.getElementById('datasetSelect').value;
+  updateDatasetInfo();
+  reset();
+}
+function clearCanvas() {
+  const canvas = document.getElementById('canvas');
+  canvas.innerHTML = `
+    <div class="training-zone" id="training-zone">
+      <div class="zone-title">📚 DONNÉES D'ENTRAÎNEMENT</div>
+    </div>
+    <div class="test-zone" id="test-zone">
+      <div class="zone-title">🎯 DONNÉES DE TEST</div>
+      <div class="test-comment" id="test-comment" style="display: none;"></div>
+    </div>
+  `;
+}
+function createPoint(item, isTraining = true) {
+  const point = document.createElement('div');
+  point.className = `point ${isTraining ? 'training' : 'test'}`;
+  point.textContent = item.emoji;
+  point.title = `${item.emoji} → ${item.type}`;
+
+  const container = document.getElementById(isTraining ? 'training-zone' : 'test-zone');
+  const rect = container.getBoundingClientRect();
+  const margin = 60;
+
+  const x = margin + item.x * (rect.width - 2 * margin);
+  const y = margin + item.y * (rect.height - 2 * margin);
+
+  point.style.left = x + 'px';
+  point.style.top = y + 'px';
+
+  if (item.type !== '?') {
+    const data = getCurrentData();
+    point.style.backgroundColor = data.colors[item.type] + '40';
+    point.style.borderColor = data.colors[item.type];
+  }
+
+  return point;
+}
+function step1() {
+  clearCanvas();
+  currentStep = 1;
+
+  const data = getCurrentData();
+  const trainingZone = document.getElementById('training-zone');
+  const testZone = document.getElementById('test-zone');
+  const testComment = document.getElementById('test-comment');
+
+  // Afficher données d'entraînement
+  data.training.forEach(item => {
+    trainingZone.appendChild(createPoint(item, true));
+  });
+
+  // Afficher données de test
+  data.test.forEach(item => {
+    testZone.appendChild(createPoint(item, false));
+  });
+
+  // Afficher un commentaire initial
+  testComment.style.display = 'block';
+  testComment.textContent = "❓ L'IA n'a jamais vu ces données ! Elle va essayer de deviner...";
+
+  document.getElementById('btn2').disabled = false;
+  document.getElementById('status').innerHTML =
+    `📊 <strong>Données chargées :</strong> ${data.training.length} exemples d'entraînement (gauche), ${data.test.length} cas à tester (droite). ${data.description}`;
+}
+// Algorithme k-NN avec erreurs réalistes
+function predictWithErrors(testPoint, iteration) {
+  const data = getCurrentData();
+  const distances = data.training.map(point => {
+    const dist = Math.sqrt(
+      Math.pow(testPoint.x - point.x, 2) +
+      Math.pow(testPoint.y - point.y, 2)
+    );
+    return { distance: dist, type: point.type };
+  });
+
+  distances.sort((a, b) => a.distance - b.distance);
+
+  // Taux d'erreur qui diminue : 70% → 10%
+  const errorRate = Math.max(0.1, 0.7 - (iteration * 0.08));
+
+  // Parfois faire une erreur
+  if (Math.random() < errorRate && iteration < 7) {
+    const wrongTypes = Object.keys(data.colors).filter(t => t !== distances[0].type);
+    return wrongTypes[Math.floor(Math.random() * wrongTypes.length)];
+  }
+
+  // Sinon, prédiction correcte (plus proche voisin)
+  return distances[0].type;
+}
+async function step2() {
+  if (isTraining) return;
+
+  isTraining = true;
+  currentStep = 2;
+  trainingIteration = 0;
+
+  document.getElementById('training-info').style.display = 'block';
+  document.getElementById('btn2').disabled = true;
+
+  const data = getCurrentData();
+  const testPoints = document.querySelectorAll('.test');
+  const testComment = document.getElementById('test-comment');
+
+  // 8 itérations d'entraînement
+  for (let i = 1; i <= 8; i++) {
+    trainingIteration = i;
+
+    // Afficher le commentaire approprié
+    testComment.style.display = 'block';
+    let comment;
+    if (i <= 2) {
+      comment = "🤔 L'IA regarde les données... Elle essaie de deviner au hasard !";
+    } else if (i <= 4) {
+      comment = "🧠 L'IA commence à comprendre les patterns... Les couleurs changent !";
+    } else if (i <= 6) {
+      comment = "📈 L'IA s'améliore ! Elle compare avec les exemples d'entraînement !";
+    } else {
+      comment = "✨ L'IA est maintenant experte ! Regardez les bonnes couleurs !";
+    }
+    testComment.textContent = comment;
+
+    // Tester la précision actuelle ET MONTRER les prédictions
+    let correct = 0;
+    data.test.forEach((testItem, index) => {
+      const predicted = predictWithErrors(testItem, i);
+      const isCorrect = predicted === testItem.correct;
+      
+      if (isCorrect) correct++;
+
+      // METTRE À JOUR VISUELLEMENT chaque point de test
+      const point = testPoints[index];
+      
+      // Enlever les anciennes classes
+      point.classList.remove('correct', 'wrong');
+      
+      // Changer la couleur selon la prédiction actuelle
+      point.style.backgroundColor = data.colors[predicted] + '60';
+      point.style.borderColor = data.colors[predicted];
+      
+      // Ajouter classe correct/wrong
+      point.classList.add(isCorrect ? 'correct' : 'wrong');
+      
+      // Mettre à jour le tooltip
+      point.title = `Itération ${i}: ${testItem.emoji} → Prédiction: ${predicted} | Vrai: ${testItem.correct} | ${isCorrect ? 'CORRECT ✅' : 'ERREUR ❌'}`;
+    });
+
+    const accuracy = Math.round((correct / data.test.length) * 100);
+    const errors = 100 - accuracy;
+
+    // Mettre à jour l'interface
+    document.getElementById('iteration').textContent = i;
+    document.getElementById('progress').style.width = (i * 12.5) + '%';
+    document.getElementById('errors').textContent = errors + '%';
+    document.getElementById('accuracy').textContent = accuracy + '%';
+
+    // État de l'IA
+    let state, insight;
+    if (i <= 2) {
+      state = '😵';
+      insight = '🤖 L\'IA est confuse ! Regardez comme elle se trompe de couleurs/catégories !';
+    } else if (i <= 4) {
+      state = '🤔';
+      insight = '📖 L\'IA commence à apprendre. Voyez les couleurs qui changent !';
+    } else if (i <= 6) {
+      state = '😊';
+      insight = '📈 Bonne progression ! Les prédictions deviennent plus stables !';
+    } else {
+      state = '🤓';
+      insight = '✨ Excellent ! L\'IA prédit maintenant les bonnes catégories !';
+    }
+
+    document.getElementById('state').textContent = state;
+    document.getElementById('insight').textContent = insight;
+
+    document.getElementById('status').innerHTML =
+      `🤖 <strong>Entraînement ${i}/8:</strong> ${insight} Précision: ${accuracy}% - Regardez la zone de test (droite) changer !`;
+
+    // Pause pour montrer la progression
+    await new Promise(resolve => setTimeout(resolve, 1800));
+  }
+
+  // Masquer le commentaire et montrer le message final
+  testComment.style.display = 'none';
+
+  isTraining = false;
+  document.getElementById('btn3').disabled = false;
+
+  document.getElementById('status').innerHTML =
+    '✅ <strong>Entraînement terminé !</strong> L\'IA a appris ! Cliquez sur "Tester" pour le résultat final.';
+}
+function step3() {
+  currentStep = 3;
+
+  const testPoints = document.querySelectorAll('.test');
+  const data = getCurrentData();
+  let correct = 0;
+
+  // Les points ont déjà été mis à jour pendant l'entraînement
+  // On fait juste le compte final et on montre un résumé
+  data.test.forEach((testItem, index) => {
+    const predicted = predictWithErrors(testItem, 8); // IA bien entraînée
+    const isCorrect = predicted === testItem.correct;
+
+    if (isCorrect) correct++;
+
+    const point = testPoints[index];
+    // Le point garde sa couleur de la dernière itération d'entraînement
+    // On met juste à jour le tooltip pour le résultat final
+    point.title = `RÉSULTAT FINAL: ${testItem.emoji} → Prédiction: ${predicted} | Vrai: ${testItem.correct} | ${isCorrect ? 'CORRECT ✅' : 'ERREUR ❌'}`;
+  });
+
+  const finalAccuracy = Math.round((correct / data.test.length) * 100);
+
+  let message = `🎯 <strong>Résultat final :</strong> ${correct}/${data.test.length} = ${finalAccuracy}% de réussite. `;
+
+  if (finalAccuracy >= 75) {
+    message += 'Excellent ! L\'IA a bien appris ! 🎉 Les couleurs correspondent aux bonnes catégories !';
+  } else if (finalAccuracy >= 50) {
+    message += 'Pas mal, mais peut être amélioré. 🤔 Certaines couleurs ne correspondent pas encore.';
+  } else {
+    message += 'L\'IA a besoin de plus d\'entraînement ! 😅 Beaucoup d\'erreurs de couleur.';
+  }
+
+  document.getElementById('status').innerHTML = message;
+}
+function reset() {
+  clearCanvas();
+  currentStep = 0;
+  isTraining = false;
+  trainingIteration = 0;
+
+  document.getElementById('training-info').style.display = 'none';
+  document.getElementById('btn2').disabled = true;
+  document.getElementById('btn3').disabled = true;
+
+  const canvas = document.getElementById('canvas');
+  canvas.innerHTML = `
+    <div style="grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; text-align: center; flex-direction: column;">
+      <h2 style="color: #3b82f6; margin: 0;">🧪 Laboratoire d'IA</h2>
+      <p>Découvre comment l'intelligence artificielle apprend vraiment</p>
+      <div style="font-size: 40px; margin: 20px;">🤖❌➡️✅</div>
+      <p style="color: #94a3b8;">L'IA fait des erreurs au début, puis s'améliore !</p>
+      <p><strong style="color: #22c55e;">Clique sur "Voir les données" pour commencer</strong></p>
+    </div>
+  `;
+
+  document.getElementById('status').innerHTML =
+    'Prêt à voir comment l\'IA apprend vraiment ? Elle va faire des erreurs au début !';
+}
+// Initialisation
+updateDatasetInfo();
+reset();
+</script>
+</body>
+</html>
